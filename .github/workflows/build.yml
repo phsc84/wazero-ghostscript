@@ -39,7 +39,7 @@ jobs:
       - name: Smoke test in Node (PDF -> PDF/A-2b)
         run: node --experimental-wasm-exnref test/smoke.mjs
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: test/wazero/go.mod
 
