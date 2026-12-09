@@ -49,6 +49,9 @@ const { rc, ms } = await gs([
   '-dSAFER', '-dBATCH', '-dNOPAUSE', '-q',
   '-sDEVICE=pdfwrite', '-dPDFA=2', '-dPDFACompatibilityPolicy=1',
   '-sColorConversionStrategy=RGB',
+  // No object streams or xref streams: veraPDF rejects pdfwrite's object
+  // streams under rule 6.1.7.1-1 (stream Length), the flat file passes.
+  '-dWriteObjStms=false', '-dWriteXRefStm=false',
   '--permit-file-read=/work/',
   '-sOutputFile=/work/out.pdf',
   '/work/PDFA_def.ps', '/work/in.pdf',
@@ -58,6 +61,7 @@ assert.ok(existsSync(join(work, 'out.pdf')), 'no output');
 
 const out = readFileSync(join(work, 'out.pdf'), 'latin1');
 assert.ok(out.startsWith('%PDF-1.7'), 'not a PDF 1.7 file');
+assert.ok(!out.includes('/ObjStm'), 'object streams present');
 assert.match(out, /pdfaid:part='2'/, 'pdfaid part missing');
 assert.match(out, /pdfaid:conformance='B'/, 'pdfaid conformance missing');
 assert.match(out, /\/OutputIntents/, 'output intent missing');
@@ -65,18 +69,19 @@ assert.match(out, /\/OutputIntents/, 'output intent missing');
 // Kept for veraPDF in CI.
 writeFileSync(join(root, 'out', 'smoke-pdfa.pdf'), readFileSync(join(work, 'out.pdf')));
 
-// Variant without object streams and xref streams, for comparison in veraPDF.
+// Variant with object streams (Ghostscript's default), kept to see in CI
+// whether veraPDF still rejects it after an upstream update.
 {
   const { rc } = await gs([
     '-dSAFER', '-dBATCH', '-dNOPAUSE', '-q',
     '-sDEVICE=pdfwrite', '-dPDFA=2', '-dPDFACompatibilityPolicy=1',
-    '-sColorConversionStrategy=RGB', '-dWriteObjStms=false', '-dWriteXRefStm=false',
+    '-sColorConversionStrategy=RGB',
     '--permit-file-read=/work/',
-    '-sOutputFile=/work/flat.pdf',
+    '-sOutputFile=/work/objstm.pdf',
     '/work/PDFA_def.ps', '/work/in.pdf',
   ], work);
-  assert.equal(rc, 0, 'conversion without object streams failed');
-  writeFileSync(join(root, 'out', 'smoke-pdfa-flat.pdf'), readFileSync(join(work, 'flat.pdf')));
+  assert.equal(rc, 0, 'conversion with object streams failed');
+  writeFileSync(join(root, 'out', 'smoke-pdfa-objstm.pdf'), readFileSync(join(work, 'objstm.pdf')));
 }
 
 console.log(`ok: annots.pdf -> PDF/A-2b, ${out.length} bytes, ${ms.toFixed(0)} ms`);

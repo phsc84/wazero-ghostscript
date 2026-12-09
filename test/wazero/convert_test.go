@@ -82,6 +82,9 @@ func (e *engine) convert(t testing.TB, ctx context.Context, input []byte) ([]byt
 			"-dSAFER", "-dBATCH", "-dNOPAUSE", "-q",
 			"-sDEVICE=pdfwrite", "-dPDFA=2", "-dPDFACompatibilityPolicy=1",
 			"-sColorConversionStrategy=RGB",
+			// No object streams: veraPDF rejects pdfwrite's object streams
+			// under rule 6.1.7.1-1; the flat output passes.
+			"-dWriteObjStms=false", "-dWriteXRefStm=false",
 			"--permit-file-read=/work/",
 			"-sOutputFile=/work/out.pdf",
 			"/work/PDFA_def.ps", "/work/in.pdf").
@@ -132,6 +135,9 @@ func TestConvertToPDFA2b(t *testing.T) {
 		if !strings.Contains(s, want) {
 			t.Errorf("output lacks %q", want)
 		}
+	}
+	if strings.Contains(s, "/ObjStm") {
+		t.Error("output contains object streams")
 	}
 	// Kept for veraPDF in CI.
 	must(t, os.WriteFile(filepath.Join(root, "out", "wazero-pdfa.pdf"), out, 0o644))

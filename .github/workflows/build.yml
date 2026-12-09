@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq ghostscript >/dev/null
           gs --version
-          icc=$(dpkg -L libgs10-common | grep '/srgb.icc$' | head -1)
+          icc=$(find /usr/share -iname 'srgb.icc' 2>/dev/null | head -1)
           echo "ICC: $icc"
           sed "s#^/ICCProfile (srgb.icc)#/ICCProfile ($icc)#" \
             upstream/ghostpdl/lib/PDFA_def.ps > /tmp/PDFA_def.ps
@@ -68,11 +68,14 @@ jobs:
       - name: Validate with veraPDF (PDF/A-2b)
         run: |
           status=0
-          for f in native-pdfa.pdf smoke-pdfa.pdf smoke-pdfa-flat.pdf wazero-pdfa.pdf; do
+          # Must pass: the two outputs made with DeskSafe's arguments.
+          # Informational: Ghostscript's default with object streams, and a
+          # native Ghostscript build with default settings.
+          for f in smoke-pdfa.pdf wazero-pdfa.pdf smoke-pdfa-objstm.pdf native-pdfa.pdf; do
             echo "=== $f"
             docker run --rm -v "$PWD/out:/data:ro" verapdf/cli:v1.28.2 \
               --flavour 2b --format text --verbose "/data/$f" 2>/dev/null | tee /tmp/verapdf.txt
-            if [ "$f" != native-pdfa.pdf ]; then grep -q '^PASS ' /tmp/verapdf.txt || status=1; fi
+            case "$f" in smoke-pdfa.pdf|wazero-pdfa.pdf) grep -q '^PASS ' /tmp/verapdf.txt || status=1 ;; esac
           done
           exit $status
 
