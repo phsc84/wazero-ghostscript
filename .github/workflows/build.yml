@@ -46,8 +46,7 @@ jobs:
       - name: Test in wazero
         working-directory: test/wazero
         run: |
-          go mod tidy
-          echo "--- go.mod"; cat go.mod; echo "--- go.sum"; cat go.sum
+          go mod verify
           go test -v -count=1 ./...
 
       - name: Benchmark in wazero
