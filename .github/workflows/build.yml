@@ -53,13 +53,26 @@ jobs:
         working-directory: test/wazero
         run: go test -run '^$' -bench . -benchtime 5x ./...
 
+      - name: Reference conversion with native Ghostscript (Ubuntu package)
+        run: |
+          sudo apt-get install -y -qq ghostscript >/dev/null
+          gs --version
+          sed 's#^/ICCProfile (srgb.icc)#/ICCProfile (/usr/share/color/icc/ghostscript/srgb.icc)#' \
+            upstream/ghostpdl/lib/PDFA_def.ps > /tmp/PDFA_def.ps
+          gs -dSAFER -dBATCH -dNOPAUSE -q -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 \
+            -sColorConversionStrategy=RGB --permit-file-read=/tmp/:/usr/share/ \
+            -sOutputFile=out/native-pdfa.pdf /tmp/PDFA_def.ps upstream/ghostpdl/examples/annots.pdf 2>/dev/null
+
       - name: Validate with veraPDF (PDF/A-2b)
         run: |
-          for f in smoke-pdfa.pdf wazero-pdfa.pdf; do
+          status=0
+          for f in native-pdfa.pdf smoke-pdfa.pdf wazero-pdfa.pdf; do
+            echo "=== $f"
             docker run --rm -v "$PWD/out:/data:ro" verapdf/cli:v1.28.2 \
-              --flavour 2b --format text "/data/$f" | tee /tmp/verapdf.txt
-            grep -q '^PASS ' /tmp/verapdf.txt
+              --flavour 2b --format text --verbose "/data/$f" 2>/dev/null | tee /tmp/verapdf.txt
+            grep -q '^PASS ' /tmp/verapdf.txt || status=1
           done
+          exit $status
 
       - name: Show base image digest (for pinning, TP-1)
         run: docker buildx imagetools inspect debian:bookworm-slim --format '{{.Manifest.Digest}}'
