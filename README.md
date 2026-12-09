@@ -12,8 +12,10 @@
 | Devices | `pdfwrite` (plus `bbox`, `nullpage`); init files, fonts and ICC profiles compiled in (`%rom%`) |
 | Patches | 0 ([`patches/`](patches)); WASI gaps are filled by [`build/wasi-stubs.c`](build/wasi-stubs.c) |
 | Module size | about 17.6 MB (about 11 MB gzip) |
-| Verified | Converts `examples/annots.pdf` to PDF/A-2b ([`test/smoke.mjs`](test/smoke.mjs), Node with exnref) |
-| Not yet verified | Running in wazero; DeskSafe's test set (SPEC-pdfa SP-1); veraPDF |
+| Verified | In wazero v1.12.0 with exception handling enabled ([`test/wazero`](test/wazero)) and in Node: `examples/annots.pdf` converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS for PDF/A-2b. Cancel stops a conversion; without exception handling the module is refused at compile time |
+| Speed | `annots.pdf` (6 pages): about 3.4 s in wazero, 0.5 s in Node, on a GitHub runner |
+| Reproducible | Two builds give the same SHA-256 (checked in CI); `SOURCE_DATE_EPOCH` is set to the upstream commit time |
+| Not yet verified | DeskSafe's own test set (SPEC-pdfa SP-1) |
 
 **Runtime requirement:** the module uses WebAssembly exception handling. wazero supports it since v1.12.0. DeskSafe doesn't ship the module until a wazero release fixes the use-after-free in exception handling (wazero/wazero#2522).
 
@@ -42,11 +44,14 @@ The module is a WASI command (`_start`) with Ghostscript's normal command line. 
 
 ```
 gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 \
-   -sColorConversionStrategy=RGB --permit-file-read=/work/ \
+   -sColorConversionStrategy=RGB -dWriteObjStms=false -dWriteXRefStm=false \
+   --permit-file-read=/work/ \
    -sOutputFile=/work/out.pdf /work/PDFA_def.ps /work/in.pdf
 ```
 
-with `TMPDIR=/work`. In `PDFA_def.ps`, the ICC profile can come from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)`.
+with `TMPDIR=/work`. `-dWriteObjStms=false -dWriteXRefStm=false` matter: with pdfwrite's default object and xref streams, veraPDF rejects the output under PDF/A-2 rule 6.1.7.1-1 (stream `Length`); without them it passes. CI keeps checking the default variant to notice when that changes.
+
+In wazero, enable exception handling with `wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesExceptionHandling)`. In `PDFA_def.ps`, the ICC profile can come from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)`.
 
 ## Build
 
