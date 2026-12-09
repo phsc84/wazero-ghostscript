@@ -1,0 +1,4 @@
+[submodule "upstream/ghostpdl"]
+	path = upstream/ghostpdl
+	url = https://github.com/ArtifexSoftware/ghostpdl
+	shallow = true

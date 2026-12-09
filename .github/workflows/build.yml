@@ -1,0 +1,45 @@
+# Builds ghostscript.wasm in the pinned container, runs the PDF/A smoke test,
+# and publishes it on tags (SPEC-thirdparty TP-4).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Build (container)
+        run: build/docker-build.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Smoke test (PDF -> PDF/A-2b)
+        run: node --experimental-wasm-exnref test/smoke.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghostscript-wasm
+          path: out/
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/ghostscript.wasm out/SHA256SUMS out/VERSION \
+            --title "$GITHUB_REF_NAME" --notes-file out/VERSION

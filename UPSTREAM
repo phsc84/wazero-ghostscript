@@ -1,0 +1,4 @@
+repo=https://github.com/ArtifexSoftware/ghostpdl
+tag=ghostpdl-10.08.0
+commit=05631c2cba4e578fdd6bd25cae6f0939436de848
+tag_pattern=^ghostpdl-[0-9]+\.[0-9]+\.[0-9]+$
