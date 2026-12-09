@@ -1,5 +1,6 @@
-# Builds ghostscript.wasm in the pinned container, runs the PDF/A smoke test,
-# and publishes it on tags (SPEC-thirdparty TP-4).
+# Builds ghostscript.wasm in the pinned container, checks that the build is
+# reproducible, tests it in Node and in wazero, validates the output with
+# veraPDF, and publishes it on tags (SPEC-thirdparty TP-4).
 name: build
 
 on:
@@ -24,12 +25,45 @@ jobs:
       - name: Build (container)
         run: build/docker-build.sh
 
+      - name: Reproducibility (second build, same SHA-256)
+        run: |
+          cp out/SHA256SUMS /tmp/first.sha256
+          build/docker-build.sh
+          diff /tmp/first.sha256 out/SHA256SUMS
+          echo "reproducible: $(cut -d' ' -f1 out/SHA256SUMS)"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Smoke test (PDF -> PDF/A-2b)
+      - name: Smoke test in Node (PDF -> PDF/A-2b)
         run: node --experimental-wasm-exnref test/smoke.mjs
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: test/wazero/go.mod
+
+      - name: Test in wazero
+        working-directory: test/wazero
+        run: |
+          go mod tidy
+          echo "--- go.mod"; cat go.mod; echo "--- go.sum"; cat go.sum
+          go test -v -count=1 ./...
+
+      - name: Benchmark in wazero
+        working-directory: test/wazero
+        run: go test -run '^$' -bench . -benchtime 5x ./...
+
+      - name: Validate with veraPDF (PDF/A-2b)
+        run: |
+          for f in smoke-pdfa.pdf wazero-pdfa.pdf; do
+            docker run --rm -v "$PWD/out:/data:ro" verapdf/cli:v1.28.2 \
+              --flavour 2b --format text "/data/$f" | tee /tmp/verapdf.txt
+            grep -q '^PASS ' /tmp/verapdf.txt
+          done
+
+      - name: Show base image digest (for pinning, TP-1)
+        run: docker buildx imagetools inspect debian:bookworm-slim --format '{{.Manifest.Digest}}'
 
       - uses: actions/upload-artifact@v4
         with:

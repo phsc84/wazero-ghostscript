@@ -62,4 +62,7 @@ assert.match(out, /pdfaid:part='2'/, 'pdfaid part missing');
 assert.match(out, /pdfaid:conformance='B'/, 'pdfaid conformance missing');
 assert.match(out, /\/OutputIntents/, 'output intent missing');
 
+// Kept for veraPDF in CI.
+writeFileSync(join(root, 'out', 'smoke-pdfa.pdf'), readFileSync(join(work, 'out.pdf')));
+
 console.log(`ok: annots.pdf -> PDF/A-2b, ${out.length} bytes, ${ms.toFixed(0)} ms`);
