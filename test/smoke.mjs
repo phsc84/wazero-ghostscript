@@ -65,4 +65,18 @@ assert.match(out, /\/OutputIntents/, 'output intent missing');
 // Kept for veraPDF in CI.
 writeFileSync(join(root, 'out', 'smoke-pdfa.pdf'), readFileSync(join(work, 'out.pdf')));
 
+// Variant without object streams and xref streams, for comparison in veraPDF.
+{
+  const { rc } = await gs([
+    '-dSAFER', '-dBATCH', '-dNOPAUSE', '-q',
+    '-sDEVICE=pdfwrite', '-dPDFA=2', '-dPDFACompatibilityPolicy=1',
+    '-sColorConversionStrategy=RGB', '-dWriteObjStms=false', '-dWriteXRefStm=false',
+    '--permit-file-read=/work/',
+    '-sOutputFile=/work/flat.pdf',
+    '/work/PDFA_def.ps', '/work/in.pdf',
+  ], work);
+  assert.equal(rc, 0, 'conversion without object streams failed');
+  writeFileSync(join(root, 'out', 'smoke-pdfa-flat.pdf'), readFileSync(join(work, 'flat.pdf')));
+}
+
 console.log(`ok: annots.pdf -> PDF/A-2b, ${out.length} bytes, ${ms.toFixed(0)} ms`);
