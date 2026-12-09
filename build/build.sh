@@ -30,6 +30,12 @@ EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GE
 EMU_LIBS="-lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-getpid -lwasi-emulated-mman"
 CFLAGS_COMMON="-O2 $SJLJ $EMU"
 
+# Reproducible builds: Ghostscript embeds a build time (mkromfs, pack_ps);
+# use the upstream commit time instead of the clock.
+SOURCE_DATE_EPOCH="$(git -C "$ROOT/upstream/ghostpdl" log -1 --format=%ct)"
+export SOURCE_DATE_EPOCH
+UPSTREAM_TAG="$(sed -n 's/^tag=//p' "$ROOT/UPSTREAM")"
+
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT"
 
@@ -68,7 +74,7 @@ cd "$ROOT"
 
 echo "== VERSION and SHA256SUMS"
 {
-  echo "upstream: ghostpdl $(git -C "$ROOT/upstream/ghostpdl" describe --tags --exact-match 2>/dev/null || echo untagged) ($(git -C "$ROOT/upstream/ghostpdl" rev-parse HEAD))"
+  echo "upstream: ghostpdl $UPSTREAM_TAG ($(git -C "$ROOT/upstream/ghostpdl" rev-parse HEAD))"
   echo "fork: $(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown) ($(git -C "$ROOT" rev-parse --verify -q HEAD || echo none))"
   echo "toolchain: wasi-sdk $(head -1 "$WASI_SDK/VERSION")"
   echo "flags: $CFLAGS_COMMON, wasm32-wasip1, command"
