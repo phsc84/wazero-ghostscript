@@ -1,17 +1,17 @@
 # wazero-ghostscript
 
-[Ghostscript](https://github.com/ArtifexSoftware/ghostpdl) compiled to a WebAssembly module for [wazero](https://wazero.io), with a standard toolchain (wasi-sdk) and stripped down to PDF output. Built for DeskSafe, which uses it to convert PDFs to PDF/A-2b.
+[Ghostscript](https://github.com/ArtifexSoftware/ghostpdl) compiled to a WebAssembly module for [wazero](https://wazero.io), with a standard toolchain (wasi-sdk) and stripped down to PDF output. Built for [DeskSafe](https://github.com/phsc84/DeskSafe), which uses it to convert PDFs to PDF/A-2b.
 
 ## Status
 
 | | |
 |---|---|
 | Upstream | Ghostscript `ghostpdl-10.08.0` (`05631c2c`), see [`UPSTREAM`](UPSTREAM) |
-| Toolchain | wasi-sdk 34 (`wasm32-wasip1`), no compiler fork |
-| setjmp/longjmp | WebAssembly exception handling, current form (`try_table`/`exnref`) |
-| Devices | `pdfwrite` (plus `bbox`, `nullpage`); init files, fonts and ICC profiles compiled in (`%rom%`) |
+| Toolchain | wasi-sdk 34 (`wasm32-wasip1`, WASI command), no compiler fork |
+| setjmp/longjmp | Needed: WebAssembly exception handling, current form (`try_table`/`exnref`) |
+| Stripped to | The `pdfwrite` device (plus `bbox`, `nullpage`); init files, fonts and ICC profiles compiled in (`%rom%`) |
 | Patches | 0 ([`patches/`](patches)); WASI gaps are filled by [`build/wasi-stubs.c`](build/wasi-stubs.c) |
-| Module size | about 17.6 MB (about 11 MB gzip) |
+| Module size | About 17.6 MB (about 11 MB gzip) |
 | Verified | In wazero v1.12.0 with exception handling enabled ([`test/wazero`](test/wazero)) and in Node: `examples/annots.pdf` converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS for PDF/A-2b. Cancel stops a conversion; without exception handling the module is refused at compile time |
 | Speed | `annots.pdf` (6 pages): about 3.4 s in wazero, 0.5 s in Node, on a GitHub runner |
 | Reproducible | Two builds give the same SHA-256 (checked in CI); `SOURCE_DATE_EPOCH` is set to the upstream commit time |
@@ -26,7 +26,7 @@ upstream/ghostpdl   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed (none yet)
 build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh,
                     arch-wasm32.h (architecture parameters), wasi-stubs.c
-test/               smoke test: PDF -> PDF/A-2b
+test/               PDF -> PDF/A-2b in wazero (Go) and in Node (smoke.mjs)
 UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
 ```
 
@@ -40,7 +40,7 @@ UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
 
 ## Usage
 
-The module is a WASI command (`_start`) with Ghostscript's normal command line. Example (what DeskSafe runs, with an in-memory file system mounted at `/work`):
+The module is a WASI command (`_start`) with Ghostscript's normal command line. Example (what DeskSafe runs, with a work folder mounted at `/work`):
 
 ```
 gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 \
@@ -59,18 +59,22 @@ In wazero, enable exception handling with `wazero.NewRuntimeConfig().WithCoreFea
 git clone --recurse-submodules https://github.com/phsc84/wazero-ghostscript
 cd wazero-ghostscript
 build/docker-build.sh               # or: WASI_SDK=/path/to/wasi-sdk build/build.sh
-node --experimental-wasm-exnref test/smoke.mjs
+cd test/wazero && go test ./...     # or: node --experimental-wasm-exnref test/smoke.mjs
 ```
 
-A build takes about 2 minutes on 8 cores. Output: `out/ghostscript.wasm`, `out/VERSION`, `out/SHA256SUMS`. Tags `v*` publish these three files as a GitHub release (`.github/workflows/build.yml`).
+A build takes about 2 minutes on 8 cores. Output: `out/ghostscript.wasm`, `out/VERSION`, `out/SHA256SUMS`.
+
+## Releases
+
+A release `v*` publishes `ghostscript.wasm`, `VERSION` and `SHA256SUMS`. Push a tag, or create the release in the GitHub UI: either way, `.github/workflows/build.yml` builds twice, checks that the SHA-256 matches, runs the tests and attaches the three files.
+
+## Updates
+
+A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when Ghostscript has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. Dependabot keeps the GitHub Actions, the Go test module and the build image up to date. To update Ghostscript: move the submodule to the new tag, update `UPSTREAM`, check that every patch is still needed, build, test, create a release.
 
 ## Credit
 
 `karelbilek/ghostscriptwazero` (commit `e964d8e`, 2025-07-27) showed that Ghostscript runs in wazero; it used a patched emscripten and patched Ghostscript. This repository takes none of its code: with wasi-sdk 34 and Ghostscript 10.08.0, no Ghostscript patches and no compiler fork are needed so far. If a fallback to emscripten becomes necessary, it is documented in DeskSafe's SPEC-thirdparty (TP-3a).
-
-## Updates
-
-A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when Ghostscript has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. To update: move the submodule to the new tag, update `UPSTREAM`, check that every patch is still needed, build, test, tag a release.
 
 ## Licence
 
