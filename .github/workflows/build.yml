@@ -39,6 +39,24 @@ jobs:
       - name: Smoke test in Node (PDF -> PDF/A-2b)
         run: node --experimental-wasm-exnref test/smoke.mjs
 
+      # DeskSafe SPEC-thirdparty TP-8b: exnref only in the pattern that can't
+      # trigger https://github.com/wazero/wazero/issues/2522. A failure blocks
+      # the release.
+      - name: exnref pattern check (wazero#2522)
+        env:
+          WASM_TOOLS: "1.264.0"
+          WASM_TOOLS_SHA256: cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1
+        run: |
+          dir="wasm-tools-$WASM_TOOLS-x86_64-linux"
+          curl -fsSL -o /tmp/wasm-tools.tar.gz \
+            "https://github.com/bytecodealliance/wasm-tools/releases/download/v$WASM_TOOLS/$dir.tar.gz"
+          echo "$WASM_TOOLS_SHA256  /tmp/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wasm-tools.tar.gz -C /tmp
+          export PATH="/tmp/$dir:$PATH"
+          test/exnref/selftest.sh
+          wasm-tools print out/ghostscript.wasm -o /tmp/ghostscript.wat
+          node test/exnref/check.mjs /tmp/ghostscript.wat
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: test/wazero/go.mod

@@ -17,7 +17,7 @@
 | Reproducible | Two builds give the same SHA-256 (checked in CI); `SOURCE_DATE_EPOCH` is set to the upstream commit time |
 | Not yet verified | DeskSafe's own test set (SPEC-pdfa SP-1) |
 
-**Runtime requirement:** the module uses WebAssembly exception handling. wazero supports it since v1.12.0. DeskSafe doesn't ship the module until a wazero release fixes the use-after-free in exception handling (wazero/wazero#2522).
+**Runtime requirement:** the module uses WebAssembly exception handling. wazero supports it since v1.12.0. wazero's exception handling has a use-after-free ([wazero/wazero#2522](https://github.com/wazero/wazero/issues/2522), proposed fix [#2523](https://github.com/wazero/wazero/pull/2523)), which needs a caught `exnref` to be kept while another exception is thrown. This module uses `exnref` only as `catch_all_ref` followed directly by `throw_ref`, which can't trigger it on wazero's compiler engine; CI checks this pattern on every build ([`test/exnref`](test/exnref), DeskSafe SPEC-thirdparty TP-8b), and a failure blocks the release.
 
 ## Layout
 
@@ -26,7 +26,8 @@ upstream/ghostpdl   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed (none yet)
 build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh,
                     arch-wasm32.h (architecture parameters), wasi-stubs.c
-test/               PDF -> PDF/A-2b in wazero (Go) and in Node (smoke.mjs)
+test/               PDF -> PDF/A-2b in wazero (Go) and in Node (smoke.mjs);
+                    exnref/ checks the exception-handling pattern (wazero#2522)
 UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
 ```
 
