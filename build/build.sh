@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds ghostscript.wasm: Ghostscript (upstream/ghostpdl + patches/) compiled
 # with wasi-sdk to a WASI preview 1 command module, stripped down to the
-# devices DeskSafe needs (pdfwrite; bbox and nullpage come with it).
+# devices DeskSafe needs (pdfwrite for PDF/A, ppmraw for previews; bbox and
+# nullpage come with them).
 #
 # setjmp/longjmp, which Ghostscript uses for error handling, is compiled to
 # WebAssembly exception handling in its current form (try_table/exnref).
@@ -59,7 +60,7 @@ NOCONFIGURE=1 ./autogen.sh >/dev/null
   CFLAGS="$CFLAGS_COMMON" \
   LDFLAGS="$WORK/wasi-stubs.o -lsetjmp $EMU_LIBS -Wl,--strip-all" \
   TARGET_ARCH_FILE="$ROOT/build/arch-wasm32.h" \
-  --with-drivers=pdfwrite \
+  --with-drivers=pdfwrite,ppmraw \
   --without-pcl --without-xps --without-gpdl \
   --without-x --disable-threading --disable-cups --disable-dbus --disable-gtk \
   --disable-fontconfig --disable-contrib --disable-hidden-visibility \
@@ -78,7 +79,7 @@ echo "== VERSION and SHA256SUMS"
   echo "fork: $(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown) ($(git -C "$ROOT" rev-parse --verify -q HEAD || echo none))"
   echo "toolchain: wasi-sdk $(head -1 "$WASI_SDK/VERSION")"
   echo "flags: $CFLAGS_COMMON, wasm32-wasip1, command"
-  echo "devices: pdfwrite (+ bbox, nullpage); resources compiled in (%rom%)"
+  echo "devices: pdfwrite, ppmraw (+ bbox, nullpage); resources compiled in (%rom%)"
   echo "patches: $(ls "$ROOT"/patches/*.patch 2>/dev/null | wc -l)"
 } > "$OUT/VERSION"
 (cd "$OUT" && sha256sum ghostscript.wasm > SHA256SUMS)
