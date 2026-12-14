@@ -192,3 +192,60 @@ func must(t testing.TB, err error) {
 		t.Fatal(err)
 	}
 }
+
+// render renders pages first to last of a PDF as PPM files, as DeskSafe does
+// for previews (SPEC-preview PD-2).
+func (e *engine) render(t testing.TB, ctx context.Context, input []byte, first, last, res string) ([][]byte, error) {
+	t.Helper()
+	work := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(work, "in.pdf"), input, 0o600))
+	var stderr bytes.Buffer
+	mod, err := e.rt.InstantiateModule(ctx, e.compiled, wazero.NewModuleConfig().
+		WithName("").
+		WithArgs("gs", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dQUIET", "-sDEVICE=ppmraw",
+			"-dFirstPage="+first, "-dLastPage="+last, "-r"+res, "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+			"--permit-file-read=/work/", "-sOutputFile=/work/p%04d.ppm", "/work/in.pdf").
+		WithEnv("TMPDIR", "/work").
+		WithStderr(&stderr).
+		WithFSConfig(wazero.NewFSConfig().WithDirMount(work, "/work")))
+	if mod != nil {
+		mod.Close(ctx)
+	}
+	var exit *sys.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 0 {
+		err = nil
+	}
+	if err != nil {
+		t.Log(stderr.String())
+		return nil, err
+	}
+	files, err := filepath.Glob(filepath.Join(work, "p*.ppm"))
+	var out [][]byte
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		must(t, err)
+		out = append(out, b)
+	}
+	return out, err
+}
+
+func TestRenderPages(t *testing.T) {
+	e, err := newEngine(t, features)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	start := time.Now()
+	pages, err := e.render(t, context.Background(), samplePDF(t), "2", "4", "36")
+	if err != nil {
+		t.Fatalf("rendering failed: %v", err)
+	}
+	t.Logf("3 pages in %v", time.Since(start))
+	if len(pages) != 3 {
+		t.Fatalf("%d pages, want 3", len(pages))
+	}
+	// Kept as the artifact "out", to look at and as a reference.
+	must(t, os.WriteFile(filepath.Join(root, "out", "wazero-page2.ppm"), pages[0], 0o644))
+	if !bytes.HasPrefix(pages[0], []byte("P6\n")) {
+		t.Errorf("not a PPM: %q", pages[0][:min(len(pages[0]), 20)])
+	}
+}
