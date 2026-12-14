@@ -243,9 +243,20 @@ func TestRenderPages(t *testing.T) {
 	if len(pages) != 3 {
 		t.Fatalf("%d pages, want 3", len(pages))
 	}
-	// Kept as the artifact "out", to look at and as a reference.
+	// Kept in the artifact, to look at or to renew the reference.
 	must(t, os.WriteFile(filepath.Join(root, "out", "wazero-page2.ppm"), pages[0], 0o644))
-	if !bytes.HasPrefix(pages[0], []byte("P6\n")) {
-		t.Errorf("not a PPM: %q", pages[0][:min(len(pages[0]), 20)])
+	want, err := os.ReadFile(filepath.Join("testdata", "page2.ppm"))
+	must(t, err)
+	if len(pages[0]) != len(want) {
+		t.Fatalf("page 2 has %d bytes, the reference %d", len(pages[0]), len(want))
+	}
+	off := 0 // a small tolerance, for a new Ghostscript or compiler version
+	for i := range want {
+		if d := int(want[i]) - int(pages[0][i]); d > 24 || d < -24 {
+			off++
+		}
+	}
+	if off*200 > len(want) {
+		t.Errorf("page 2 differs from testdata/page2.ppm in %d of %d values", off, len(want))
 	}
 }
