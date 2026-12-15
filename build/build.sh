@@ -35,7 +35,7 @@ CFLAGS_COMMON="-O2 $SJLJ $EMU"
 # use the upstream commit time instead of the clock.
 SOURCE_DATE_EPOCH="$(git -C "$ROOT/upstream/ghostpdl" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
-UPSTREAM_TAG="$(sed -n 's/^tag=//p' "$ROOT/UPSTREAM")"
+UPSTREAM_TAG="$(sed -n 's/^tag=//p' "$ROOT/UPSTREAM.env")"
 
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT"

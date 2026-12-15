@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Upstream | Ghostscript `ghostpdl-10.08.0` (`05631c2c`), see [`UPSTREAM`](UPSTREAM) |
+| Upstream | Ghostscript `ghostpdl-10.08.0` (`05631c2c`), see [`UPSTREAM.env`](UPSTREAM.env) |
 | Toolchain | wasi-sdk 34 (`wasm32-wasip1`, WASI command), no compiler fork |
 | setjmp/longjmp | Needed: WebAssembly exception handling, current form (`try_table`/`exnref`) |
 | Stripped to | The devices `pdfwrite` (PDF/A) and `ppmraw` (page previews), plus `bbox` and `nullpage`; init files, fonts and ICC profiles compiled in (`%rom%`) |
@@ -28,7 +28,7 @@ build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh,
                     arch-wasm32.h (architecture parameters), wasi-stubs.c
 test/               PDF -> PDF/A-2b in wazero (Go) and in Node (smoke.mjs);
                     exnref/ checks the exception-handling pattern (wazero#2522)
-UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
+UPSTREAM.env        tracked upstream: repo, tag, commit, tag pattern
 ```
 
 ## How it is built
@@ -71,7 +71,7 @@ A release `v*` publishes `ghostscript.wasm`, `VERSION` and `SHA256SUMS`. Push a 
 
 ## Updates
 
-A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when Ghostscript has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. Dependabot keeps the GitHub Actions, the Go test module and the build image up to date. To update Ghostscript: move the submodule to the new tag, update `UPSTREAM`, check that every patch is still needed, build, test, create a release.
+A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when Ghostscript has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. Dependabot keeps the GitHub Actions, the Go test module and the build image up to date. To update Ghostscript: move the submodule to the new tag, update `UPSTREAM.env`, check that every patch is still needed, build, test, create a release.
 
 ## Credit
 
