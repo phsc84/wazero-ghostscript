@@ -45,17 +45,19 @@ assert.ok(pdfaDef.includes('%rom%iccprofiles/srgb.icc'), 'PDFA_def.ps template c
 writeFileSync(join(work, 'PDFA_def.ps'), pdfaDef, 'latin1');
 writeFileSync(join(work, 'in.pdf'), readFileSync(join(root, 'upstream/ghostpdl/examples/annots.pdf')));
 
-const { rc, ms } = await gs([
+// Converts in.pdf to PDF/A-2b with the given extra arguments.
+const toPDFA = (output, ...extra) => gs([
   '-dSAFER', '-dBATCH', '-dNOPAUSE', '-q',
   '-sDEVICE=pdfwrite', '-dPDFA=2', '-dPDFACompatibilityPolicy=1',
-  '-sColorConversionStrategy=RGB',
-  // No object streams or xref streams: veraPDF rejects pdfwrite's object
-  // streams under rule 6.1.7.1-1 (stream Length), the flat file passes.
-  '-dWriteObjStms=false', '-dWriteXRefStm=false',
+  '-sColorConversionStrategy=RGB', ...extra,
   '--permit-file-read=/work/',
-  '-sOutputFile=/work/out.pdf',
+  `-sOutputFile=/work/${output}`,
   '/work/PDFA_def.ps', '/work/in.pdf',
 ], work);
+
+// No object streams or xref streams: veraPDF rejects pdfwrite's object
+// streams under rule 6.1.7.1-1 (stream Length), the flat file passes.
+const { rc, ms } = await toPDFA('out.pdf', '-dWriteObjStms=false', '-dWriteXRefStm=false');
 assert.equal(rc, 0, 'conversion failed');
 assert.ok(existsSync(join(work, 'out.pdf')), 'no output');
 
@@ -72,14 +74,7 @@ writeFileSync(join(root, 'out', 'smoke-pdfa.pdf'), readFileSync(join(work, 'out.
 // Variant with object streams (Ghostscript's default), kept to see in CI
 // whether veraPDF still rejects it after an upstream update.
 {
-  const { rc } = await gs([
-    '-dSAFER', '-dBATCH', '-dNOPAUSE', '-q',
-    '-sDEVICE=pdfwrite', '-dPDFA=2', '-dPDFACompatibilityPolicy=1',
-    '-sColorConversionStrategy=RGB',
-    '--permit-file-read=/work/',
-    '-sOutputFile=/work/objstm.pdf',
-    '/work/PDFA_def.ps', '/work/in.pdf',
-  ], work);
+  const { rc } = await toPDFA('objstm.pdf');
   assert.equal(rc, 0, 'conversion with object streams failed');
   writeFileSync(join(root, 'out', 'smoke-pdfa-objstm.pdf'), readFileSync(join(work, 'objstm.pdf')));
 }

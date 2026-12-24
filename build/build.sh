@@ -14,14 +14,10 @@
 # Output: out/ghostscript.wasm, out/VERSION, out/SHA256SUMS
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
-WORK="${WORK:-$ROOT/work}"
-OUT="${OUT:-$ROOT/out}"
-JOBS="${JOBS:-$(nproc)}"
+NAME=ghostscript
+. "$(dirname "$0")/common.sh"
 
 CC="$WASI_SDK/bin/clang --target=wasm32-wasip1"
-[ -x "$WASI_SDK/bin/clang" ] || { echo "wasi-sdk not found in $WASI_SDK (set WASI_SDK)" >&2; exit 1; }
 
 # setjmp/longjmp via exception handling (current proposal form).
 SJLJ="-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false"
@@ -35,19 +31,9 @@ CFLAGS_COMMON="-O2 $SJLJ $EMU"
 # use the upstream commit time instead of the clock.
 SOURCE_DATE_EPOCH="$(git -C "$ROOT/upstream/ghostpdl" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
-UPSTREAM_TAG="$(sed -n 's/^tag=//p' "$ROOT/UPSTREAM.env")"
 
-rm -rf "$WORK" "$OUT"
-mkdir -p "$WORK" "$OUT"
-
-echo "== copy upstream and apply patches"
-mkdir "$WORK/src"
-git -C "$ROOT/upstream/ghostpdl" archive --format=tar HEAD | tar -x -C "$WORK/src"
-for p in "$ROOT"/patches/*.patch; do
-  [ -e "$p" ] || continue
-  echo "   $(basename "$p")"
-  patch -d "$WORK/src" -p1 --forward --batch --quiet < "$p"
-done
+start
+unpack_submodule ghostpdl
 
 echo "== WASI stubs (popen, pclose, mktemp)"
 $CC -O2 -c "$ROOT/build/wasi-stubs.c" -o "$WORK/wasi-stubs.o"
@@ -71,20 +57,8 @@ NOCONFIGURE=1 ./autogen.sh >/dev/null
 
 echo "== make (this takes a few minutes)"
 make -j"$JOBS" so=no gs > "$WORK/make.log" 2>&1 || { tail -30 "$WORK/make.log"; exit 1; }
-cp bin/gs "$OUT/ghostscript.wasm"
+cp bin/gs "$OUT/$NAME.wasm"
 cd "$ROOT"
 
-echo "== VERSION and SHA256SUMS"
-{
-  echo "upstream: ghostpdl $UPSTREAM_TAG ($(git -C "$ROOT/upstream/ghostpdl" rev-parse HEAD))"
-  echo "fork: $(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown) ($(git -C "$ROOT" rev-parse --verify -q HEAD || echo none))"
-  echo "toolchain: wasi-sdk $(head -1 "$WASI_SDK/VERSION")"
-  echo "flags: $CFLAGS_COMMON, wasm32-wasip1, command"
-  echo "devices: pdfwrite, ppmraw (+ bbox, nullpage); resources compiled in (%rom%)"
-  echo "patches: $(ls "$ROOT"/patches/*.patch 2>/dev/null | wc -l)"
-} > "$OUT/VERSION"
-(cd "$OUT" && sha256sum ghostscript.wasm > SHA256SUMS)
-
-cat "$OUT/VERSION"
-cat "$OUT/SHA256SUMS"
-ls -l "$OUT/ghostscript.wasm"
+finish "ghostpdl $(submodule_version ghostpdl)" "$CFLAGS_COMMON, wasm32-wasip1, command" \
+  "devices: pdfwrite, ppmraw (+ bbox, nullpage); resources compiled in (%rom%)"

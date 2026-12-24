@@ -21,10 +21,7 @@ import (
 // module's built-in resources.
 func pdfaDef(t testing.TB) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, "upstream", "ghostpdl", "lib", "PDFA_def.ps"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := readFile(t, root, "upstream", "ghostpdl", "lib", "PDFA_def.ps")
 	out := bytes.Replace(b, []byte("/ICCProfile (srgb.icc)"), []byte("/ICCProfile (%rom%iccprofiles/srgb.icc)"), 1)
 	if bytes.Equal(out, b) {
 		t.Fatal("PDFA_def.ps template changed upstream")
@@ -34,24 +31,17 @@ func pdfaDef(t testing.TB) []byte {
 
 func samplePDF(t testing.TB) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, "upstream", "ghostpdl", "examples", "annots.pdf"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
+	return readFile(t, root, "upstream", "ghostpdl", "examples", "annots.pdf")
 }
 
 func TestConvertToPDFA2b(t *testing.T) {
-	e, err := newEngine(t, features)
-	if err != nil {
-		t.Fatalf("compile: %v", err)
-	}
+	m := load(t)
 	ctx := context.Background()
 
 	start := time.Now()
-	out, stderr, err := e.convert(t, ctx, samplePDF(t))
+	out, err := m.convert(t, ctx, samplePDF(t))
 	if err != nil {
-		t.Fatalf("conversion failed: %v\n%s", err, stderr)
+		t.Fatalf("conversion failed: %v", err)
 	}
 	t.Logf("annots.pdf -> %d bytes in %v", len(out), time.Since(start))
 
@@ -68,15 +58,15 @@ func TestConvertToPDFA2b(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(root, "out", "wazero-pdfa.pdf"), out, 0o644))
 
 	// A second conversion with the same compiled module, in a fresh instance.
-	if _, stderr, err := e.convert(t, ctx, samplePDF(t)); err != nil {
-		t.Fatalf("second conversion failed: %v\n%s", err, stderr)
+	if _, err := m.convert(t, ctx, samplePDF(t)); err != nil {
+		t.Fatalf("second conversion failed: %v", err)
 	}
 }
 
 // Without exception handling the module must be refused at compile time,
 // not fail later: documents the runtime requirement (SPEC-thirdparty TP-8a).
 func TestRequiresExceptionHandling(t *testing.T) {
-	if _, err := newEngine(t, api.CoreFeaturesV2); err == nil {
+	if _, err := compileWith(api.CoreFeaturesV2); err == nil {
 		t.Fatal("module compiled without exception handling; requirement changed?")
 	} else {
 		t.Logf("as expected: %v", err)
@@ -85,39 +75,30 @@ func TestRequiresExceptionHandling(t *testing.T) {
 
 // Cancel: closing on context end stops Ghostscript (SPEC-pdfa PA-8).
 func TestCancel(t *testing.T) {
-	e, err := newEngine(t, features)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := load(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, _, err := e.convert(t, ctx, samplePDF(t)); err == nil {
+	if _, err := m.convert(t, ctx, samplePDF(t)); err == nil {
 		t.Fatal("conversion finished despite cancel; use a larger input")
 	}
 }
 
 func BenchmarkConvert(b *testing.B) {
-	e, err := newEngine(b, features)
-	if err != nil {
-		b.Fatal(err)
-	}
+	m := load(b)
 	in := samplePDF(b)
 	ctx := context.Background()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, stderr, err := e.convert(b, ctx, in); err != nil {
-			b.Fatalf("%v\n%s", err, stderr)
+		if _, err := m.convert(b, ctx, in); err != nil {
+			b.Fatal(err)
 		}
 	}
 }
 
 func TestRenderPages(t *testing.T) {
-	e, err := newEngine(t, features)
-	if err != nil {
-		t.Fatalf("compile: %v", err)
-	}
+	m := load(t)
 	start := time.Now()
-	pages, err := e.render(t, context.Background(), samplePDF(t), "2", "4", "36")
+	pages, err := m.render(t, context.Background(), samplePDF(t), "2", "4", "36")
 	if err != nil {
 		t.Fatalf("rendering failed: %v", err)
 	}
@@ -127,8 +108,7 @@ func TestRenderPages(t *testing.T) {
 	}
 	// Kept in the artifact, to look at or to renew the reference.
 	must(t, os.WriteFile(filepath.Join(root, "out", "wazero-page2.ppm"), pages[0], 0o644))
-	want, err := os.ReadFile(filepath.Join("testdata", "page2.ppm"))
-	must(t, err)
+	want := readFile(t, "testdata", "page2.ppm")
 	if len(pages[0]) != len(want) {
 		t.Fatalf("page 2 has %d bytes, the reference %d", len(pages[0]), len(want))
 	}
