@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Upstream | Ghostscript `ghostpdl-10.08.0` (`05631c2c`), see [`UPSTREAM.env`](UPSTREAM.env) |
+| Upstream | Ghostscript `ghostpdl-10.08.1` (`ac1cf68d`), see [`UPSTREAM.env`](UPSTREAM.env) |
 | Toolchain | wasi-sdk 34 (`wasm32-wasip1`, WASI command), no compiler fork |
 | setjmp/longjmp | Needed: WebAssembly exception handling, current form (`try_table`/`exnref`) |
 | Stripped to | The devices `pdfwrite` (PDF/A) and `ppmraw` (page previews), plus `bbox` and `nullpage`; init files, fonts and ICC profiles compiled in (`%rom%`) |
@@ -77,7 +77,7 @@ A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when G
 
 ## Credit
 
-`karelbilek/ghostscriptwazero` (commit `e964d8e`, 2025-07-27) showed that Ghostscript runs in wazero; it used a patched emscripten and patched Ghostscript. This repository takes none of its code: with wasi-sdk 34 and Ghostscript 10.08.0, no Ghostscript patches and no compiler fork are needed so far. If a fallback to emscripten becomes necessary, it is documented in DeskSafe's SPEC-thirdparty (TP-3a).
+`karelbilek/ghostscriptwazero` (commit `e964d8e`, 2025-07-27) showed that Ghostscript runs in wazero; it used a patched emscripten and patched Ghostscript. This repository takes none of its code: with wasi-sdk 34 and Ghostscript 10.08.1, no Ghostscript patches and no compiler fork are needed so far. If a fallback to emscripten becomes necessary, it is documented in DeskSafe's SPEC-thirdparty (TP-3a).
 
 ## Licence
 
