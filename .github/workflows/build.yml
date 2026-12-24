@@ -37,7 +37,7 @@ jobs:
           node-version: "22"
 
       - name: Smoke test in Node (PDF -> PDF/A-2b)
-        run: node --experimental-wasm-exnref test/smoke.mjs
+        run: node --experimental-wasm-exnref test/node/smoke.mjs
 
       # DeskSafe SPEC-thirdparty TP-8b: exnref only in the pattern that can't
       # trigger https://github.com/wazero/wazero/issues/2522. A failure blocks

@@ -2,7 +2,7 @@
 // examples to PDF/A-2b and checks the result.
 //
 // Runs in Node's WASI with WebAssembly exception handling (exnref) enabled:
-//   node --experimental-wasm-exnref test/smoke.mjs
+//   node --experimental-wasm-exnref test/node/smoke.mjs
 //
 // This verifies the toolchain output independently of wazero. DeskSafe's own
 // tests run the module in wazero (SPEC-pdfa section 12).
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { WASI } from 'node:wasi';
 import assert from 'node:assert/strict';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const wasm = await WebAssembly.compile(readFileSync(join(root, 'out', 'ghostscript.wasm')));
 
 async function gs(args, work) {

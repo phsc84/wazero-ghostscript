@@ -26,8 +26,9 @@ upstream/ghostpdl   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed (none yet)
 build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh,
                     arch-wasm32.h (architecture parameters), wasi-stubs.c
-test/               PDF -> PDF/A-2b in wazero (Go) and in Node (smoke.mjs);
-                    exnref/ checks the exception-handling pattern (wazero#2522)
+test/wazero/        PDF -> PDF/A-2b and page images in wazero (Go module)
+test/node/          the same PDF/A-2b conversion in Node (smoke.mjs)
+test/exnref/        check of the exception-handling pattern (wazero#2522)
 UPSTREAM.env        tracked upstream: repo, tag, commit, tag pattern
 ```
 
@@ -60,7 +61,7 @@ In wazero, enable exception handling with `wazero.NewRuntimeConfig().WithCoreFea
 git clone --recurse-submodules https://github.com/phsc84/wazero-ghostscript
 cd wazero-ghostscript
 build/docker-build.sh               # or: WASI_SDK=/path/to/wasi-sdk build/build.sh
-cd test/wazero && go test ./...     # or: node --experimental-wasm-exnref test/smoke.mjs
+cd test/wazero && go test ./...     # or: node --experimental-wasm-exnref test/node/smoke.mjs
 ```
 
 A build takes about 2 minutes on 8 cores. Output: `out/ghostscript.wasm`, `out/VERSION`, `out/SHA256SUMS`.
