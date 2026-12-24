@@ -24,7 +24,8 @@
 ```
 upstream/ghostpdl   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed (none yet)
-build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh,
+build/              build.sh, common.sh (the same in all wazero forks), docker-build.sh,
+                    Dockerfile (pinned wasi-sdk),
                     arch-wasm32.h (architecture parameters), wasi-stubs.c
 test/wazero/        PDF -> PDF/A-2b and page images in wazero (Go module)
 test/node/          the same PDF/A-2b conversion in Node (smoke.mjs)
